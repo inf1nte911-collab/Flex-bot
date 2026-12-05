@@ -23,6 +23,7 @@ const TICKET_CONFIG = {
   buttonLabel: 'Open Ticket',
 
   ownerRoleId: '1578216276055040060',
+  ownerUserId: '857663295069880331',
 
   welcomeTitle: 'Ticket Created',
   welcomeImage: '',
@@ -50,6 +51,9 @@ client.once('ready', async () => {
       .setDescription('Send an embed message to a channel or a user DM')
       .addStringOption((opt) =>
         opt.setName('message').setDescription('The message text').setRequired(true)
+      )
+      .addAttachmentOption((opt) =>
+        opt.setName('image').setDescription('Optional image to attach to the embed')
       )
       .addChannelOption((opt) =>
         opt.setName('channel').setDescription('Target channel')
@@ -93,6 +97,7 @@ client.on('interactionCreate', async (interaction) => {
 
     if (interaction.commandName === 'send-msg') {
       const text = interaction.options.getString('message');
+      const imageAttachment = interaction.options.getAttachment('image');
       const targetChannel = interaction.options.getChannel('channel');
       const targetUser = interaction.options.getUser('user');
 
@@ -102,6 +107,16 @@ client.on('interactionCreate', async (interaction) => {
         .setDescription(text)
         .setColor('#5865F2')
         .setTimestamp();
+
+      if (imageAttachment) {
+        if (
+          imageAttachment.contentType &&
+          !imageAttachment.contentType.startsWith('image/')
+        ) {
+          return interaction.editReply('Please upload a valid image file.');
+        }
+        embed.setImage(imageAttachment.url);
+      }
 
       try {
         if (targetUser) {
@@ -218,6 +233,23 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     if (interaction.customId === 'close_ticket') {
+      if (
+        !TICKET_CONFIG.ownerUserId ||
+        TICKET_CONFIG.ownerUserId === 'YOUR_USER_ID_HERE'
+      ) {
+        return interaction.reply({
+          content: 'Owner User ID is not configured yet.',
+          ephemeral: true,
+        });
+      }
+
+      if (interaction.user.id !== TICKET_CONFIG.ownerUserId) {
+        return interaction.reply({
+          content: 'Only the server owner can close this ticket.',
+          ephemeral: true,
+        });
+      }
+
       await interaction.reply({ content: 'Closing ticket in 3 seconds...' });
       setTimeout(async () => {
         await interaction.channel.delete().catch(() => {});
